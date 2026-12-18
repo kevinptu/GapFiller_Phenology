@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Gap Filler & Phenology(v3)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #4CAF50;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-weight: 600;
+            color: #333;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        input[type="file"],
+        select,
+        input[type="number"] {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            background: white;
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+
+        input[type="file"]:hover,
+        select:hover,
+        input[type="number"]:hover {
+            border-color: #4CAF50;
+        }
+
+        /* Make number input spinners larger and visible */
+        input[type="number"] {
+            padding-right: 35px;
+        }
+
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            display: block;
+            height: 20px;
+            width: 30px;
+            cursor: pointer;
+            opacity: 1;
+        }
+
+        .checkbox-group {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        input[type="checkbox"] {
+            cursor: pointer;
+            width: 18px;
+            height: 18px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(76, 175, 80, 0.3);
+        }
+
+        .btn-secondary {
+            background: #2196F3;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #0b7dda;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(33, 150, 243, 0.3);
+        }
+
+        .btn-export {
+            background: #FF9800;
+            color: white;
+        }
+
+        .btn-export:hover {
+            background: #e68900;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 152, 0, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 500px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .stats-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 15px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.2);
+        }
+
+        .stat-card h3 {
+            font-size: 11px;
+            text-transform: uppercase;
+            opacity: 0.9;
+            margin-bottom: 5px;
+            line-height: 1.2;
+        }
+
+        .stat-card .value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .status-message {
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status-message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .status-message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: block;
+        }
+
+        .legend {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 3px;
+        }
+
+        .cycle-card {
+            background: white;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+        }
+
+        .cycle-card h3 {
+            color: #667eea;
+            font-size: 14px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .cycle-card .cycle-detail {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 12px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .cycle-card .cycle-detail:last-child {
+            border-bottom: none;
+        }
+
+        .cycle-card .label {
+            color: #666;
+            font-weight: 600;
+        }
+
+        .cycle-card .value {
+            color: #333;
+            font-family: monospace;
+        }
+
+        .footer {
+            text-align: center;
+            color: #999;
+            font-size: 12px;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+
+        @media (max-width: 1024px) {
+            .control-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Remove strikethrough from legend - prevent text-decoration entirely */
+        canvas {
+            text-decoration: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🛰️ Daily Gap Filler & Phenology(v3)</h1>
+        <p class="subtitle">Linear interpolation with 20x 3-day centered moving average smoothing — v3: SOS/EOS via cumulative-sum window expansion around each calendar year's peak</p>
+
+        <div class="status-message" id="statusMessage"></div>
+
+        <div class="control-panel">
+            <div class="control-group">
+                <label for="csvFile">Upload CSV File</label>
+                <input type="file" id="csvFile" accept=".csv" />
+            </div>
+
+            <div class="control-group">
+                <label for="dateColumn">Date Column</label>
+                <select id="dateColumn" disabled>
+                    <option value="">Select date column...</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="valueColumn">Value Column (VI, NPP, ...)</label>
+                <select id="valueColumn" disabled>
+                    <option value="">Select value column...</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="windowDays">Moving Window Days</label>
+                <input type="number" id="windowDays" value="5" min="1" max="31" />
+            </div>
+
+            <div class="control-group">
+                <label for="iterations">Smoothing Iterations</label>
+                <input type="number" id="iterations" value="20" min="1" max="100" />
+            </div>
+
+            <div class="control-group">
+                <label for="sumThresholdPercent">Sum Threshold (%)</label>
+                <input type="number" id="sumThresholdPercent" value="99" min="1" max="99.9" step="0.5" />
+            </div>
+        </div>
+
+        <div class="button-group">
+            <button class="btn-primary" id="processBtn" disabled>Process & Gap Fill</button>
+            <button class="btn-export" id="exportBtn" disabled>Export Gap-Filled Data</button>
+        </div>
+
+        <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #4CAF50;">
+            <label style="font-weight: 600; color: #333; display: block; margin-bottom: 10px;">📊 Toggle Data Display:</label>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+                    <input type="checkbox" id="toggle-original" checked style="cursor: pointer; width: 16px; height: 16px;">
+                    <span>Original Data</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+                    <input type="checkbox" id="toggle-gapfilled" checked style="cursor: pointer; width: 16px; height: 16px;">
+                    <span>Gap-Filled (Smoothed)</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+                    <input type="checkbox" id="toggle-percentiles" style="cursor: pointer; width: 16px; height: 16px;">
+                    <span>5th & 95th Percentiles</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+                    <input type="checkbox" id="toggle-markers" checked style="cursor: pointer; width: 16px; height: 16px;">
+                    <span>Season Start/End Markers</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+                    <input type="checkbox" id="toggle-gsl" checked style="cursor: pointer; width: 16px; height: 16px;">
+                    <span>Growing Season Lines</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+                    <input type="checkbox" id="toggle-diagnostic" checked style="cursor: pointer; width: 16px; height: 16px;">
+                    <span>Diminishing-Returns Plot</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="legend" id="legend" style="display: none;">
+            <div class="legend-item">
+                <div class="legend-color" style="background: #ffffff; border: 2px solid #000000; border-radius: 50%;"></div>
+                <span>Original Data (circles)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #000000;"></div>
+                <span>Gap-Filled (Smoothed)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #FFC107; border-top: 2px dashed #FFC107;"></div>
+                <span>5th & 95th Percentiles</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid #000000;"></div>
+                <span>Cycle Start (▲)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 10px solid #000000;"></div>
+                <span>Cycle End (▼)</span>
+            </div>
+        </div>
+
+        <div class="stats-panel" id="statsPanel" style="display: none;">
+            <div class="stat-card">
+                <h3>Data Points</h3>
+                <div class="value" id="statDataPoints">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Gap Filled</h3>
+                <div class="value" id="statGapFilled">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Time Span</h3>
+                <div class="value" id="statTimeSpan">0 days</div>
+            </div>
+            <div class="stat-card">
+                <h3>Mean Original</h3>
+                <div class="value" id="statMeanOrig">0.00</div>
+            </div>
+            <div class="stat-card">
+                <h3>Mean Gap-Filled</h3>
+                <div class="value" id="statMeanFilled">0.00</div>
+            </div>
+            <div class="stat-card">
+                <h3>5th Percentile (Gap-Filled)</h3>
+                <div class="value" id="statPercentile5">0.00</div>
+            </div>
+            <div class="stat-card">
+                <h3>95th Percentile (Gap-Filled)</h3>
+                <div class="value" id="statPercentile95">0.00</div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="vegChart"></canvas>
+        </div>
+
+        <div id="diagnosticPanel" style="display: none;">
+            <h2 style="font-size: 18px; color: #333; margin-bottom: 6px;">📉 Diminishing Returns: cumulative share vs. season length</h2>
+            <p class="subtitle" style="margin-bottom: 15px;">
+                Each curve traces the window expansion for one season: as days are added outward from the peak,
+                how much of that year's total the window has captured. The knee is where extra days stop buying
+                much signal — beyond it, season length grows quickly while the captured share barely moves.
+                The dashed line is your current Sum Threshold; the dots mark the season it selects.
+            </p>
+            <div class="chart-container" style="height: 380px;">
+                <canvas id="ratioChart"></canvas>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Gap-filling algorithm: Linear interpolation → Repeated 3-day centered moving average (20 iterations)</p>
+            <p>v3: per calendar year, SOS/EOS is found by growing a window outward from the year's peak (always taking the larger of the two outward neighbors) until the enclosed sum exceeds the "Sum Threshold (%)" of that year's total</p>
+            <p>Accepts any periodic series — vegetation index, NPP, GPP — with an x column of calendar dates or day-of-year numbers</p>
+            <p>Developed for MODIS satellite vegetation data analysis</p>
+        </div>
+    </div>
+
+    <script>
+        let originalData = [];
+        let gapFilledData = [];
+        let detectedCycles = [];
+        let cycleMarkers = []; // Store start/end markers for chart
+        let dateRange = [];
+        let csvData = [];
+        let chart = null;
+        let ratioChart = null;
+
+        const fileInput = document.getElementById('csvFile');
+        const dateSelect = document.getElementById('dateColumn');
+        const valueSelect = document.getElementById('valueColumn');
+        const processBtn = document.getElementById('processBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const statusMessage = document.getElementById('statusMessage');
+        const legend = document.getElementById('legend');
+        const statsPanel = document.getElementById('statsPanel');
+
+        // Show status message
+        function showStatus(message, type = 'info') {
+            statusMessage.textContent = message;
+            statusMessage.className = `status-message ${type}`;
+            setTimeout(() => {
+                if (type === 'success') {
+                    statusMessage.style.display = 'block';
+                    setTimeout(() => statusMessage.style.display = 'none', 4000);
+                }
+            }, 100);
+        }
+
+        // Handle CSV file upload
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: (results) => {
+                    csvData = results.data;
+                    populateColumnSelectors();
+                    showStatus(`CSV loaded: ${csvData.length} rows`, 'success');
+                },
+                error: (error) => {
+                    showStatus(`Error parsing CSV: ${error.message}`, 'error');
+                }
+            });
+        });
+
+        // Populate column selector dropdowns
+        function populateColumnSelectors() {
+            if (csvData.length === 0) return;
+
+            const columns = Object.keys(csvData[0]);
+            dateSelect.innerHTML = '<option value="">Select date column...</option>';
+            valueSelect.innerHTML = '<option value="">Select value column...</option>';
+
+            columns.forEach(col => {
+                const option1 = document.createElement('option');
+                option1.value = col;
+                option1.textContent = col;
+                dateSelect.appendChild(option1);
+
+                const option2 = document.createElement('option');
+                option2.value = col;
+                option2.textContent = col;
+                valueSelect.appendChild(option2);
+            });
+
+            dateSelect.disabled = false;
+            valueSelect.disabled = false;
+
+            // Auto-detect likely columns. The x column may be a calendar date or
+            // a day-of-year; the y column may be any index/flux (VI, NPP, GPP...).
+            const dateKeys = ['date', 'time', 'doy', 'day'];
+            const valueKeys = ['ndvi', 'evi', 'vi', 'value', 'npp', 'gpp', 'observ', 'obs', 'lai', 'fpar', 'biomass'];
+            const dateCol = columns.find(c => dateKeys.some(k => c.toLowerCase().includes(k)));
+            const valueCol = columns.find(c => c !== dateCol && valueKeys.some(k => c.toLowerCase().includes(k)));
+
+            if (dateCol) dateSelect.value = dateCol;
+            if (valueCol) valueSelect.value = valueCol;
+
+            checkFormValidity();
+
+            // Auto-execute process if both columns were detected
+            if (dateCol && valueCol) {
+                setTimeout(() => {
+                    processBtn.click();
+                }, 300);
+            }
+        }
+
+        // Check if form is valid
+        function checkFormValidity() {
+            const isValid = csvData.length > 0 && dateSelect.value && valueSelect.value;
+            processBtn.disabled = !isValid;
+        }
+
+        dateSelect.addEventListener('change', checkFormValidity);
+        valueSelect.addEventListener('change', checkFormValidity);
+
+        // Auto-process when parameters change (if data already processed) - using 'input' for real-time updates
+        document.getElementById('windowDays').addEventListener('input', () => {
+            if (originalData.length > 0 && gapFilledData.length > 0) {
+                processBtn.click();
+            }
+        });
+
+        document.getElementById('iterations').addEventListener('input', () => {
+            if (originalData.length > 0 && gapFilledData.length > 0) {
+                processBtn.click();
+            }
+        });
+
+        document.getElementById('sumThresholdPercent').addEventListener('input', () => {
+            if (originalData.length > 0 && gapFilledData.length > 0) {
+                processBtn.click();
+            }
+        });
+
+        // Helper function to toggle datasets by label
+        function toggleDatasetsByLabel(chart, labelPattern, show) {
+            if (!chart) return;
+            chart.data.datasets.forEach((dataset, idx) => {
+                if (dataset.label && dataset.label.includes(labelPattern)) {
+                    chart.getDatasetMeta(idx).hidden = !show;
+                }
+            });
+            chart.update();
+        }
+
+        // Chart visibility toggles
+        document.getElementById('toggle-original').addEventListener('change', (e) => {
+            toggleDatasetsByLabel(chart, 'Original Data', e.target.checked);
+        });
+
+        document.getElementById('toggle-gapfilled').addEventListener('change', (e) => {
+            toggleDatasetsByLabel(chart, 'Gap-Filled', e.target.checked);
+        });
+
+        document.getElementById('toggle-percentiles').addEventListener('change', (e) => {
+            if (chart) {
+                chart.data.datasets.forEach((dataset, idx) => {
+                    if (dataset.label && (dataset.label.includes('Percentile'))) {
+                        chart.getDatasetMeta(idx).hidden = !e.target.checked;
+                    }
+                });
+                chart.update();
+            }
+        });
+
+        document.getElementById('toggle-markers').addEventListener('change', (e) => {
+            if (chart) {
+                chart.data.datasets.forEach((dataset, idx) => {
+                    if (dataset.label && (dataset.label.includes('Cycle Start') || dataset.label.includes('Cycle End'))) {
+                        chart.getDatasetMeta(idx).hidden = !e.target.checked;
+                    }
+                });
+                chart.update();
+            }
+        });
+
+        document.getElementById('toggle-diagnostic').addEventListener('change', (e) => {
+            const panel = document.getElementById('diagnosticPanel');
+            if (detectedCycles.length > 0) {
+                panel.style.display = e.target.checked ? 'block' : 'none';
+            }
+        });
+
+        document.getElementById('toggle-gsl').addEventListener('change', (e) => {
+            if (chart) {
+                chart.data.datasets.forEach((dataset, idx) => {
+                    if (dataset.label && dataset.label.includes('GSL')) {
+                        chart.getDatasetMeta(idx).hidden = !e.target.checked;
+                    }
+                });
+                chart.update();
+            }
+        });
+
+        // Parse date string
+        function parseDate(dateStr) {
+            if (!dateStr) return null;
+            const date = new Date(dateStr);
+            return isNaN(date) ? null : date;
+        }
+
+        // ---------------------------------------------------------------------
+        // X-AXIS HANDLING (v3): the "date" column may hold calendar dates
+        // ("Jan 1, 2021", "2021-01-01") OR a day-of-year number, as in MODIS
+        // climatology exports whose columns are DOY / observed / fitted /
+        // climatological. DOY series are mapped onto a synthetic calendar
+        // starting at DOY_BASE_YEAR so every downstream step — daily
+        // interpolation, smoothing, calendar-year grouping, charting — works
+        // unchanged. Multi-year DOY files are supported: each time DOY steps
+        // backwards the synthetic year advances.
+        // ---------------------------------------------------------------------
+        const DOY_BASE_YEAR = 2001;
+        let axisMode = { isDoy: false, doyOrigin: 1 };
+
+        // A column is DOY if EVERY non-blank entry is a whole number in 0..366.
+        // Calendar dates ("2021-01-01") are NaN under Number(), years (2021) and
+        // timestamps are out of range, so both correctly fall through to date mode.
+        function looksLikeDoyColumn(rows, col) {
+            let count = 0;
+            for (const row of rows) {
+                const raw = row[col];
+                if (raw === null || raw === undefined || String(raw).trim() === '') continue;
+                const n = Number(raw);
+                if (!isFinite(n) || n < 0 || n > 366 || Math.floor(n) !== n) return false;
+                count++;
+            }
+            return count > 0;
+        }
+
+        function doyToDate(doy, yearOffset) {
+            return new Date(DOY_BASE_YEAR + yearOffset, 0, 1 + (doy - axisMode.doyOrigin));
+        }
+
+        function dateToDoy(date) {
+            const jan1 = new Date(date.getFullYear(), 0, 1);
+            return Math.round((date - jan1) / (24 * 60 * 60 * 1000)) + axisMode.doyOrigin;
+        }
+
+        // Label a point for display/export: DOY number, or ISO date
+        function labelForDate(date) {
+            if (!date) return '';
+            return axisMode.isDoy ? String(dateToDoy(date)) : date.toISOString().split('T')[0];
+        }
+
+        // Build the {date, value} series from the CSV, in either date or DOY mode
+        function buildSeriesFromCsv(dateCol, valueCol) {
+            const isDoy = looksLikeDoyColumn(csvData, dateCol);
+            axisMode = { isDoy: isDoy, doyOrigin: 1 };
+
+            if (!isDoy) {
+                return csvData
+                    .map(row => ({
+                        date: parseDate(row[dateCol]),
+                        value: parseFloat(row[valueCol]),
+                        original: true
+                    }))
+                    .filter(d => d.date && !isNaN(d.value));
+            }
+
+            // DOY files number days either from 0 or from 1; a DOY 0 anywhere
+            // in the file means the column is 0-based.
+            let minDoy = Infinity;
+            csvData.forEach(row => {
+                const n = Number(row[dateCol]);
+                if (isFinite(n) && String(row[dateCol]).trim() !== '') minDoy = Math.min(minDoy, n);
+            });
+            axisMode.doyOrigin = (minDoy === 0) ? 0 : 1;
+
+            const series = [];
+            let yearOffset = 0;
+            let prevDoy = null;
+            csvData.forEach(row => {
+                const doy = Number(row[dateCol]);
+                const value = parseFloat(row[valueCol]);
+                if (!isFinite(doy) || String(row[dateCol]).trim() === '' || isNaN(value)) return;
+                if (prevDoy !== null && doy < prevDoy) yearOffset++; // DOY reset -> next year
+                prevDoy = doy;
+                series.push({ date: doyToDate(doy, yearOffset), value: value, original: true });
+            });
+            return series;
+        }
+
+        // Calculate percentile from array of values
+        function calculatePercentile(values, percentile) {
+            const sorted = [...values].sort((a, b) => a - b);
+            const index = (percentile / 100) * (sorted.length - 1);
+            const lower = Math.floor(index);
+            const upper = Math.ceil(index);
+            const weight = index % 1;
+
+            if (lower === upper) {
+                return sorted[lower];
+            }
+
+            return sorted[lower] * (1 - weight) + sorted[upper] * weight;
+        }
+
+        // Detect one growing season per calendar year via cumulative-sum window expansion
+        // ---------------------------------------------------------------------
+        // v3 REPLACEMENT (relative to the threshold-crossing method): for each
+        // calendar year (Jan 1 - Dec 31) fully covered by the gap-filled curve:
+        //   1. VImax = the year's peak value; Date_max = its date.
+        //   2. VIsum = the calendar-year sum of the gap-filled curve.
+        //   3. Starting from Date_max, grow a contiguous window outward one day
+        //      at a time: at each step compare the next-outward neighbor on the
+        //      left and right of the current window and add whichever is
+        //      larger (that day is "VInext") to a running cumulative sum
+        //      (VImax + every VInext added so far).
+        //   4. Repeat until cumulativeSum / VIsum exceeds the user-set
+        //      "Sum Threshold (%)" (default 99%).
+        //   5. SOS = earliest date included in the window, EOS = latest date
+        //      included, GSL = EOS - SOS.
+        // Neighbors are drawn from the full series (not clipped to the
+        // calendar year), but VIsum stays fixed to that year's total, so the
+        // window can legitimately spill a few days into the neighboring year
+        // before the ratio clears the threshold.
+        // ---------------------------------------------------------------------
+        const MIN_YEAR_COVERAGE = 0.9; // fraction of a calendar year that must have data
+
+        function detectAnnualCycles(interpolatedData, userSmoothedData) {
+            const series = userSmoothedData; // gap-filled, user-adjustable curve
+
+            const sumThresholdPercent = parseFloat(document.getElementById('sumThresholdPercent').value);
+            const sumThreshold = sumThresholdPercent / 100;
+
+            let debugLog = `SEASON DETECTION - CUMULATIVE-SUM WINDOW METHOD (v3)\n`;
+            debugLog += `${'='.repeat(80)}\n`;
+            debugLog += `Curve: gap-filled/smoothed data (${series.length} daily points)\n`;
+            debugLog += `X axis: ${axisMode.isDoy ? `day-of-year (${axisMode.doyOrigin}-based)` : 'calendar dates'}\n`;
+            debugLog += `Sum threshold: ${sumThresholdPercent}% (ratio must exceed ${sumThreshold})\n\n`;
+
+            const cycles = [];
+            if (series.length === 0) {
+                window.cycleDebugLog = debugLog + 'No data.\n';
+                return cycles;
+            }
+
+            const seriesStartYear = series[0].date.getFullYear();
+            const seriesEndYear = series[series.length - 1].date.getFullYear();
+
+            for (let year = seriesStartYear; year <= seriesEndYear; year++) {
+                const yearIndices = [];
+                for (let i = 0; i < series.length; i++) {
+                    if (series[i].date.getFullYear() === year) yearIndices.push(i);
+                }
+                if (yearIndices.length === 0) {
+                    debugLog += `Year ${year}: SKIPPED (no data points found)\n\n`;
+                    continue;
+                }
+
+                // Require the year to be MOSTLY covered rather than covered to the
+                // day: composite products (16-day MODIS, DOY climatologies) stop
+                // days or weeks short of Dec 31, and dropping a whole season over a
+                // handful of dormant-season days loses more than it protects.
+                const daysInYear = Math.round((new Date(year + 1, 0, 1) - new Date(year, 0, 1)) / (24 * 60 * 60 * 1000));
+                const coverage = yearIndices.length / daysInYear;
+                if (coverage < MIN_YEAR_COVERAGE) {
+                    debugLog += `Year ${year}: SKIPPED (only ${(coverage * 100).toFixed(1)}% of the year is covered; `
+                             + `${(MIN_YEAR_COVERAGE * 100).toFixed(0)}% required)\n\n`;
+                    continue;
+                }
+
+                // STEP 1-3: VImax, Date_max, VIsum
+                let peakIdx = yearIndices[0];
+                for (const i of yearIndices) {
+                    if (series[i].value > series[peakIdx].value) peakIdx = i;
+                }
+                const VImax = series[peakIdx].value;
+                const DateMax = series[peakIdx].date;
+
+                let VIsum = 0;
+                for (const i of yearIndices) VIsum += series[i].value;
+
+                debugLog += `Year ${year} (${(coverage * 100).toFixed(1)}% covered)\n${'-'.repeat(80)}\n`;
+                debugLog += `VImax = ${VImax.toFixed(6)} at ${labelForDate(DateMax)}\n`;
+                debugLog += `VIsum (calendar year total) = ${VIsum.toFixed(6)}\n`;
+
+                // A flat or all-zero year has no season to find, and dividing by it
+                // would report a spurious ratio of 1 on the first iteration.
+                if (!(VIsum > 0)) {
+                    debugLog += `SKIPPED (sum is zero or negative — no season to detect)\n\n`;
+                    continue;
+                }
+
+                // STEP 4-7: grow the window outward, always taking the larger neighbor
+                // The expansion is run to COMPLETION (until the window has captured
+                // the whole year's total, or the data runs out) and every step is
+                // recorded. The season is then read off that curve at the user's
+                // threshold — the first step that clears it — which is identical to
+                // stopping the loop there, but also leaves the full accumulation
+                // curve behind for the diminishing-returns plot.
+                let leftIdx = peakIdx;
+                let rightIdx = peakIdx;
+                let cumulativeSum = VImax;
+                let ratio = cumulativeSum / VIsum;
+                const trajectory = [{ gsl: 0, ratio: ratio, leftIdx: peakIdx, rightIdx: peakIdx }];
+
+                while (ratio < 1 && (leftIdx > 0 || rightIdx < series.length - 1)) {
+                    const leftVal = leftIdx > 0 ? series[leftIdx - 1].value : -Infinity;
+                    const rightVal = rightIdx < series.length - 1 ? series[rightIdx + 1].value : -Infinity;
+
+                    if (leftVal >= rightVal) {
+                        leftIdx -= 1;
+                        cumulativeSum += series[leftIdx].value;
+                    } else {
+                        rightIdx += 1;
+                        cumulativeSum += series[rightIdx].value;
+                    }
+
+                    ratio = cumulativeSum / VIsum;
+                    trajectory.push({
+                        gsl: Math.round((series[rightIdx].date - series[leftIdx].date) / (24 * 60 * 60 * 1000)),
+                        ratio: ratio,
+                        leftIdx: leftIdx,
+                        rightIdx: rightIdx
+                    });
+                }
+
+                // Pick the season: the first step on the curve that clears the threshold
+                let selected = trajectory[trajectory.length - 1];
+                let steps = trajectory.length - 1;
+                let reachedThreshold = false;
+                for (let s = 0; s < trajectory.length; s++) {
+                    if (trajectory[s].ratio > sumThreshold) {
+                        selected = trajectory[s];
+                        steps = s;
+                        reachedThreshold = true;
+                        break;
+                    }
+                }
+
+                const earliestDate = series[selected.leftIdx].date;
+                const latestDate = series[selected.rightIdx].date;
+
+                debugLog += `Window expansion: ${steps} steps, ratio at season = ${selected.ratio.toFixed(6)} ${reachedThreshold ? '(threshold reached)' : `(EXHAUSTED DATA before reaching ${sumThreshold})`}\n`;
+                debugLog += `Full accumulation curve: ${trajectory.length} steps to ${(trajectory[trajectory.length - 1].ratio * 100).toFixed(1)}% over ${trajectory[trajectory.length - 1].gsl} days\n`;
+                debugLog += `SOS = ${labelForDate(earliestDate)}, EOS = ${labelForDate(latestDate)}\n`;
+                debugLog += `GSL = ${selected.gsl} days\n\n`;
+
+                cycles.push({
+                    year: year,
+                    peakDate: DateMax,
+                    peakValue: VImax,
+                    VIsum: VIsum,
+                    ratio: selected.ratio,
+                    reachedThreshold: reachedThreshold,
+                    startDate: earliestDate,
+                    startValue: series[selected.leftIdx].value,
+                    endDate: latestDate,
+                    endValue: series[selected.rightIdx].value,
+                    duration: selected.gsl,
+                    trajectory: trajectory
+                });
+            }
+
+            window.cycleDebugLog = debugLog;
+            return cycles;
+        }
+
+        // Linear interpolation
+        function linearInterpolate(date1, value1, date2, value2, targetDate) {
+            const t = (targetDate - date1) / (date2 - date1);
+            return value1 + t * (value2 - value2);
+        }
+
+        // Gap fill using linear interpolation
+        function gapFillByInterpolation(data) {
+            const sorted = [...data].sort((a, b) => a.date - b.date);
+            const start = sorted[0].date;
+            const end = sorted[sorted.length - 1].date;
+
+            const filled = [];
+            const dayInMs = 24 * 60 * 60 * 1000;
+
+            for (let time = start.getTime(); time <= end.getTime(); time += dayInMs) {
+                const currentDate = new Date(time);
+                const existing = sorted.find(d =>
+                    d.date.getFullYear() === currentDate.getFullYear() &&
+                    d.date.getMonth() === currentDate.getMonth() &&
+                    d.date.getDate() === currentDate.getDate()
+                );
+
+                if (existing) {
+                    filled.push({ date: currentDate, value: existing.value, original: true });
+                } else {
+                    // Find bracketing points
+                    let before = null, after = null;
+                    for (let i = 0; i < sorted.length; i++) {
+                        if (sorted[i].date <= currentDate) before = sorted[i];
+                        if (sorted[i].date >= currentDate && after === null) after = sorted[i];
+                    }
+
+                    if (before && after && before !== after) {
+                        const t = (currentDate - before.date) / (after.date - before.date);
+                        const interpolated = before.value + t * (after.value - before.value);
+                        filled.push({ date: currentDate, value: interpolated, original: false });
+                    }
+                }
+            }
+
+            return filled;
+        }
+
+        // Centered moving average with configurable window size
+        function applyCenteredMovingAverage(data, windowDays = 3, iterations = 1) {
+            let result = [...data];
+            const halfWindow = Math.floor(windowDays / 2);
+
+            for (let iter = 0; iter < iterations; iter++) {
+                const smoothed = result.map((point, i) => {
+                    let sum = 0;
+                    let count = 0;
+
+                    for (let j = -halfWindow; j <= halfWindow; j++) {
+                        const idx = i + j;
+                        if (idx >= 0 && idx < result.length) {
+                            sum += result[idx].value;
+                            count++;
+                        }
+                    }
+
+                    return {
+                        date: point.date,
+                        value: sum / count,
+                        original: point.original
+                    };
+                });
+
+                result = smoothed;
+            }
+
+            return result;
+        }
+
+        // Process and gap fill data
+        processBtn.addEventListener('click', () => {
+            try {
+                const dateCol = dateSelect.value;
+                const valueCol = valueSelect.value;
+                const windowDays = parseInt(document.getElementById('windowDays').value);
+                const iterations = parseInt(document.getElementById('iterations').value);
+                const sumThresholdPercent = parseFloat(document.getElementById('sumThresholdPercent').value);
+
+                if (!dateCol || !valueCol) {
+                    showStatus('Please select both date and value columns', 'error');
+                    return;
+                }
+
+                if (!windowDays || windowDays < 1) {
+                    showStatus('Moving window days must be at least 1', 'error');
+                    return;
+                }
+
+                if (!iterations || iterations < 1) {
+                    showStatus('Smoothing iterations must be at least 1', 'error');
+                    return;
+                }
+
+                if (isNaN(sumThresholdPercent) || sumThresholdPercent <= 0 || sumThresholdPercent >= 100) {
+                    showStatus('Sum threshold must be between 0 and 100 (exclusive)', 'error');
+                    return;
+                }
+
+                // Parse CSV data (handles both calendar-date and day-of-year columns)
+                const parsed = buildSeriesFromCsv(dateCol, valueCol);
+
+                if (parsed.length === 0) {
+                    showStatus('No valid data found', 'error');
+                    return;
+                }
+
+                parsed.sort((a, b) => a.date - b.date);
+
+                originalData = parsed;
+
+                // Apply gap filling
+                showStatus('Interpolating data...', 'info');
+                let interpolated = gapFillByInterpolation(originalData);
+
+                showStatus(`Applying ${iterations}x smoothing iterations with ${windowDays}-day window...`, 'info');
+                gapFilledData = applyCenteredMovingAverage(interpolated, windowDays, iterations);
+
+                // Detect one growing season per calendar year on the gap-filled curve
+                showStatus('Detecting annual growing seasons (cumulative-sum window method)...', 'info');
+                detectedCycles = detectAnnualCycles(interpolated, gapFilledData);
+
+                // Update UI — compute stats FIRST so window.percentiles is populated
+                // before updateChart() builds the percentile datasets from it.
+                updateStats();
+                updateChart();
+                updateRatioChart();
+                legend.style.display = 'flex';
+                statsPanel.style.display = 'grid';
+                exportBtn.disabled = false;
+
+                showStatus(`Gap filling complete! Detected ${detectedCycles.length} annual cycles.`, 'success');
+            } catch (error) {
+                showStatus(`Error: ${error.message}`, 'error');
+                console.error(error);
+            }
+        });
+
+        // Update chart
+        function updateChart() {
+            const ctx = document.getElementById('vegChart').getContext('2d');
+
+            if (chart) {
+                chart.destroy();
+            }
+
+            // Prepare datasets. `filledDates` stays ISO regardless of mode — it is
+            // the internal lookup key (indexOf) — while `displayLabels` is what the
+            // x axis shows: DOY numbers for DOY files, ISO dates otherwise.
+            const filledDates = gapFilledData.map(d => d.date.toISOString().split('T')[0]);
+            const displayLabels = gapFilledData.map(d => labelForDate(d.date));
+            const filledValues = gapFilledData.map(d => d.value);
+
+            // Create a map of original data by date for easier lookup
+            const originalDataMap = {};
+            originalData.forEach(d => {
+                const dateStr = d.date.toISOString().split('T')[0];
+                originalDataMap[dateStr] = d.value;
+            });
+
+            // Map original values to filled dates (null for interpolated dates)
+            // Use an explicit presence test, not `|| null`: a legitimate observation
+            // of 0 (common in NPP/GPP series during dormancy) is falsy and would
+            // otherwise be dropped from the plot as if it were a missing date.
+            const originalDataMapped = filledDates.map(dateStr =>
+                Object.prototype.hasOwnProperty.call(originalDataMap, dateStr) ? originalDataMap[dateStr] : null);
+
+            // Create datasets for cycle start/end markers
+            const startMarkerData = filledDates.map(() => null);
+            const endMarkerData = filledDates.map(() => null);
+
+            // Create GSL line datasets for each cycle
+            const gslDatasets = [];
+            const colors = ['#FF5722', '#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#00BCD4', '#F44336'];
+
+            detectedCycles.forEach((cycle, cycleIdx) => {
+                const startDateStr = cycle.startDate.toISOString().split('T')[0];
+                const endDateStr = cycle.endDate.toISOString().split('T')[0];
+
+                const startIdx = filledDates.indexOf(startDateStr);
+                const endIdx = filledDates.indexOf(endDateStr);
+
+                // v3: place start/end markers directly on the gap-filled curve,
+                // which is the same curve cycle.startDate / cycle.endDate were
+                // detected on.
+                if (startIdx >= 0) {
+                    startMarkerData[startIdx] = filledValues[startIdx];
+                }
+                if (endIdx >= 0) {
+                    endMarkerData[endIdx] = filledValues[endIdx];
+                }
+
+                // Create GSL line data - horizontal line from start to end
+                // Will be populated with min value after chart calculates scales
+                const gslLineData = filledDates.map(() => null);
+                if (startIdx >= 0 && endIdx >= 0) {
+                    gslDatasets.push({
+                        label: `Cycle ${cycleIdx + 1} GSL ${cycle.duration}`,
+                        data: gslLineData,
+                        borderColor: '#00A651',
+                        borderWidth: 6,
+                        pointRadius: 0,
+                        fill: false,
+                        tension: 0,
+                        spanGaps: false,
+                        borderDash: [8, 4]
+                    });
+                }
+            });
+
+            // Store GSL info for labeling (will be positioned at y-axis minimum)
+            window.gslInfo = [];
+            detectedCycles.forEach((cycle, cycleIdx) => {
+                const startDateStr = cycle.startDate.toISOString().split('T')[0];
+                const endDateStr = cycle.endDate.toISOString().split('T')[0];
+                const startIdx = filledDates.indexOf(startDateStr);
+                const endIdx = filledDates.indexOf(endDateStr);
+
+                if (startIdx >= 0 && endIdx >= 0) {
+                    const midIdx = Math.floor((startIdx + endIdx) / 2);
+                    window.gslInfo.push({
+                        index: midIdx,
+                        value: cycle.duration
+                    });
+                }
+            });
+
+            // Position GSL lines just above the x-axis (at a very low y-value)
+            const minY = Math.min(...filledValues);
+            const gslLineY = minY * 0.1; // Position GSL lines at 10% of minimum value (much lower, near x-axis)
+            detectedCycles.forEach((cycle, cycleIdx) => {
+                const startDateStr = cycle.startDate.toISOString().split('T')[0];
+                const endDateStr = cycle.endDate.toISOString().split('T')[0];
+                const startIdx = filledDates.indexOf(startDateStr);
+                const endIdx = filledDates.indexOf(endDateStr);
+
+                if (startIdx >= 0 && endIdx >= 0) {
+                    // Update GSL dataset to use low value near x-axis
+                    if (gslDatasets[cycleIdx] && gslDatasets[cycleIdx].data) {
+                        for (let i = startIdx; i <= endIdx; i++) {
+                            gslDatasets[cycleIdx].data[i] = gslLineY;
+                        }
+                    }
+                }
+            });
+
+            // Base datasets
+            const baseDatasets = [
+                {
+                    label: 'Original Data',
+                    data: originalDataMapped,
+                    borderColor: '#000000',
+                    backgroundColor: '#ffffff',
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    pointBackgroundColor: '#ffffff',
+                    pointBorderColor: '#000000',
+                    pointBorderWidth: 1.5,
+                    spanGaps: false,
+                    tension: 0
+                },
+                {
+                    label: 'Gap-Filled (Smoothed)',
+                    data: filledValues,
+                    borderColor: '#000000',
+                    backgroundColor: 'rgba(0, 0, 0, 0.05)',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    tension: 0.4,
+                    fill: false
+                },
+                {
+                    label: '95th Percentile',
+                    data: filledDates.map(() => window.percentiles?.p95),
+                    borderColor: '#FFC107',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0,
+                    hidden: true
+                },
+                {
+                    label: '5th Percentile',
+                    data: filledDates.map(() => window.percentiles?.p5),
+                    borderColor: '#FFC107',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0,
+                    hidden: true
+                },
+                {
+                    label: 'Cycle Start',
+                    data: startMarkerData,
+                    borderColor: '#000000',
+                    backgroundColor: '#000000',
+                    pointStyle: 'triangle',
+                    pointRadius: 8,
+                    pointBorderWidth: 0,
+                    borderWidth: 0,
+                    fill: false,
+                    showLine: false,
+                    tension: 0
+                },
+                {
+                    label: 'Cycle End',
+                    data: endMarkerData,
+                    borderColor: '#000000',
+                    backgroundColor: '#000000',
+                    pointStyle: 'triangleDown',
+                    pointRadius: 8,
+                    pointBorderWidth: 0,
+                    borderWidth: 0,
+                    fill: false,
+                    showLine: false,
+                    tension: 0
+                }
+            ];
+
+            // Combine all datasets
+            const allDatasets = [...baseDatasets, ...gslDatasets];
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: displayLabels,
+                    datasets: allDatasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: { size: 13, weight: 'bold' },
+                                padding: 15,
+                                usePointStyle: true,
+                                generateLabels: function(chart) {
+                                    // Generate labels only for visible datasets, skip GSL datasets
+                                    const items = [];
+                                    chart.data.datasets.forEach((dataset, idx) => {
+                                        // Skip hidden datasets (respects both initial `hidden: true` config and user toggles)
+                                        if (!chart.isDatasetVisible(idx)) {
+                                            return;
+                                        }
+                                        // Skip GSL datasets from legend
+                                        if (dataset.label && dataset.label.includes('GSL')) {
+                                            return;
+                                        }
+                                        // Line-only datasets (no visible points, no explicit pointStyle) should
+                                        // render as a line swatch in the legend rather than a circle.
+                                        const isLineOnly = dataset.pointRadius === 0 && !dataset.pointStyle;
+                                        items.push({
+                                            text: dataset.label,
+                                            fillStyle: dataset.backgroundColor || dataset.borderColor,
+                                            strokeStyle: dataset.borderColor,
+                                            lineWidth: dataset.borderWidth || 2,
+                                            lineDash: dataset.borderDash || [],
+                                            hidden: false,
+                                            index: idx,
+                                            pointStyle: dataset.pointStyle || (isLineOnly ? 'line' : 'circle')
+                                        });
+                                    });
+                                    return items;
+                                }
+                            },
+                            onClick: (e) => e.stopPropagation()
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: valueSelect.value || 'Value'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: axisMode.isDoy ? 'Day of Year' : 'Date'
+                            },
+                            ticks: {
+                                maxTicksLimit: 20
+                            }
+                        }
+                    }
+                },
+                plugins: [{
+                    // Plugin to disable strikethrough in legend
+                    beforeUpdate: function(chart) {
+                        if (chart.legend && chart.legend.items) {
+                            chart.legend.items.forEach(item => {
+                                item.lineThrough = false;
+                            });
+                        }
+                    },
+                    afterDatasetsDraw: function(chart) {
+                        if (!window.gslInfo || window.gslInfo.length === 0) return;
+                        // Respect the "Growing Season Lines" checkbox — when it's off,
+                        // hide the GSL text labels too, not just the lines.
+                        const gslCheckbox = document.getElementById('toggle-gsl');
+                        if (gslCheckbox && !gslCheckbox.checked) return;
+
+                        const ctx = chart.ctx;
+                        const xScale = chart.scales.x;
+                        const yScale = chart.scales.y;
+                        const minY = Math.min(...filledValues);
+                        const gslLineY = minY * 0.1;
+
+                        window.gslInfo.forEach(gslItem => {
+                            const xPos = xScale.getPixelForValue(gslItem.index);
+                            const yPos = yScale.getPixelForValue(gslLineY);
+
+                            // Draw text label
+                            ctx.save();
+                            ctx.fillStyle = '#00A651';
+                            ctx.font = 'bold 12px Arial';
+                            ctx.textAlign = 'center';
+                            ctx.fillText(`GSL ${gslItem.value}`, xPos, yPos - 15);
+                            ctx.restore();
+                        });
+                    }
+                }]
+            });
+        }
+
+        // Diminishing-returns diagnostic: cumulative share of the annual total
+        // captured (y) against the season length that captures it (x), one curve
+        // per detected season. Reading it: the curve rises steeply while the window
+        // is still absorbing the green-up/senescence shoulders, then flattens once
+        // it reaches the dormant tails, where each extra day of season length adds
+        // almost nothing. The flatter the approach to 100%, the more sensitive the
+        // reported GSL is to the threshold setting.
+        function updateRatioChart() {
+            const panel = document.getElementById('diagnosticPanel');
+            const showPanel = document.getElementById('toggle-diagnostic');
+
+            if (ratioChart) {
+                ratioChart.destroy();
+                ratioChart = null;
+            }
+
+            if (detectedCycles.length === 0) {
+                panel.style.display = 'none';
+                return;
+            }
+            panel.style.display = (showPanel && !showPanel.checked) ? 'none' : 'block';
+
+            const palette = ['#FF5722', '#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#00BCD4', '#F44336'];
+            const thresholdPercent = parseFloat(document.getElementById('sumThresholdPercent').value);
+
+            const datasets = detectedCycles.map((cycle, idx) => ({
+                label: axisMode.isDoy ? `Season ${idx + 1}` : `${cycle.year}`,
+                data: cycle.trajectory.map(p => ({ x: p.gsl, y: p.ratio * 100 })),
+                borderColor: palette[idx % palette.length],
+                backgroundColor: palette[idx % palette.length],
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0,
+                fill: false
+            }));
+
+            // Current threshold, and the season each curve yields at it
+            const maxGsl = Math.max(...detectedCycles.map(c => c.trajectory[c.trajectory.length - 1].gsl));
+            datasets.push({
+                label: `Threshold (${thresholdPercent}%)`,
+                data: [{ x: 0, y: thresholdPercent }, { x: maxGsl, y: thresholdPercent }],
+                borderColor: '#000000',
+                borderWidth: 1.5,
+                borderDash: [6, 4],
+                pointRadius: 0,
+                fill: false
+            });
+            datasets.push({
+                label: 'Selected season',
+                data: detectedCycles.map(c => ({ x: c.duration, y: c.ratio * 100 })),
+                borderColor: '#000000',
+                backgroundColor: '#000000',
+                pointStyle: 'circle',
+                pointRadius: 5,
+                showLine: false,
+                fill: false
+            });
+
+            const ctx = document.getElementById('ratioChart').getContext('2d');
+            ratioChart = new Chart(ctx, {
+                type: 'line',
+                data: { datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'nearest', intersect: false },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: { font: { size: 12, weight: 'bold' }, padding: 12, usePointStyle: true }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (item) => `${item.dataset.label}: ${item.parsed.y.toFixed(2)}% at GSL ${item.parsed.x} days`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Growing season length (days)' }
+                        },
+                        y: {
+                            title: { display: true, text: 'Share of annual total captured (%)' },
+                            ticks: { callback: (v) => `${v}%` }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update statistics
+        function updateStats() {
+            const origValues = originalData.map(d => d.value);
+            const filledValues = gapFilledData.map(d => d.value);
+
+            const gapCount = gapFilledData.length - originalData.length;
+            const timeSpan = Math.ceil((gapFilledData[gapFilledData.length - 1].date - gapFilledData[0].date) / (24 * 60 * 60 * 1000));
+            const meanOrig = origValues.reduce((a, b) => a + b, 0) / origValues.length;
+            const meanFilled = filledValues.reduce((a, b) => a + b, 0) / filledValues.length;
+            const p5 = calculatePercentile(filledValues, 5);
+            const p95 = calculatePercentile(filledValues, 95);
+
+            document.getElementById('statDataPoints').textContent = originalData.length;
+            document.getElementById('statGapFilled').textContent = gapCount;
+            document.getElementById('statTimeSpan').textContent = `${timeSpan} days`;
+            document.getElementById('statMeanOrig').textContent = meanOrig.toFixed(3);
+            document.getElementById('statMeanFilled').textContent = meanFilled.toFixed(3);
+            document.getElementById('statPercentile5').textContent = p5.toFixed(3);
+            document.getElementById('statPercentile95').textContent = p95.toFixed(3);
+
+            // Store percentiles for use in chart
+            window.percentiles = { p5, p95 };
+        }
+
+
+        // Export gap-filled data
+        exportBtn.addEventListener('click', () => {
+            if (gapFilledData.length === 0) {
+                showStatus('No data to export', 'error');
+                return;
+            }
+
+            const dateCol = dateSelect.value;
+            const valueCol = valueSelect.value;
+            const p5 = window.percentiles?.p5;
+            const p95 = window.percentiles?.p95;
+
+            // Create CSV content. Each row is tagged with the season it falls in by
+            // testing the detected SOS/EOS range directly — no month-day remapping,
+            // so seasons that cross a year boundary stay intact and DOY files work.
+            const xHeader = axisMode.isDoy ? (dateCol || 'DOY') : 'Date';
+            const headers = [xHeader, `${valueCol} (Gap-Filled)`, `${valueCol} (Original)`, '5th Percentile', '95th Percentile', 'GSL (days)', 'SOS', 'EOS'];
+            const rows = gapFilledData.map(point => {
+                const originalValue = originalData.find(d =>
+                    d.date.getFullYear() === point.date.getFullYear() &&
+                    d.date.getMonth() === point.date.getMonth() &&
+                    d.date.getDate() === point.date.getDate()
+                );
+
+                // Find the detected season containing this point
+                let gsl = '';
+                let sos = '';
+                let eos = '';
+
+                for (const cycle of detectedCycles) {
+                    if (point.date >= cycle.startDate && point.date <= cycle.endDate) {
+                        gsl = cycle.duration;
+                        sos = labelForDate(cycle.startDate);
+                        eos = labelForDate(cycle.endDate);
+                        break;
+                    }
+                }
+
+                return [
+                    labelForDate(point.date),
+                    point.value.toFixed(6),
+                    originalValue ? originalValue.value.toFixed(6) : '',
+                    p5 ? p5.toFixed(6) : '',
+                    p95 ? p95.toFixed(6) : '',
+                    gsl,
+                    sos,
+                    eos
+                ];
+            });
+
+            const csvContent = [
+                headers.join(','),
+                ...rows.map(r => r.join(','))
+            ].join('\n');
+
+            // Download
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', 'gap_filled_vegetation_index_v3.csv');
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showStatus('Gap-filled data exported!', 'success');
+        });
+    </script>
+</body>
+</html>
